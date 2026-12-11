@@ -35,6 +35,20 @@ def get_file_url():
     )
 
 
+def validate_data(data):
+    if not isinstance(data, dict):
+        raise ValueError("Invalid storage data.")
+
+    for key in ("queues", "approved_queues"):
+        if not isinstance(data.get(key), dict):
+            raise ValueError(f"Invalid {key} structure.")
+
+    if not isinstance(data.get("seen"), list):
+        raise ValueError("Invalid seen structure.")
+
+    return data
+
+
 def load_data():
     response = requests.get(
         get_file_url(),
@@ -50,18 +64,11 @@ def load_data():
 
     data = json.loads(decoded.decode("utf-8"))
 
-    if not isinstance(data.get("queues"), dict):
-        raise ValueError("Invalid queues structure.")
-
-    if not isinstance(data.get("seen"), list):
-        raise ValueError("Invalid seen structure.")
-
-    return data
+    return validate_data(data)
 
 
 def save_data(data, commit_message="Update gallery storage"):
-    if not isinstance(data, dict):
-        raise ValueError("Data must be a dictionary.")
+    validate_data(data)
 
     response = requests.get(
         get_file_url(),
