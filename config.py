@@ -68,3 +68,16 @@ MAX_IMAGES_PER_RUN = 50
 
 def get_webhook(secret_name):
     return os.environ.get(secret_name)
+
+
+# ==================================
+# PRIVATE STORAGE REPOSITORY
+# ==================================
+
+STORAGE_REPO_OWNER = os.environ.get("STORAGE_REPO_OWNER", "")
+STORAGE_REPO_NAME = "Gallery-Bot-Private-Data"
+STORAGE_BRANCH = "main"
+STORAGE_FILE = "data.json"
+
+STORAGE_TOKEN = os.environ.get("GALLERY_STORAGE_TOKEN")
+
