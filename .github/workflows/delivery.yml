@@ -23,8 +23,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Deliver approved images
+      - name: Deliver approved image
         env:
+          GALLERY_STORAGE_TOKEN: ${{ secrets.GALLERY_STORAGE_TOKEN }}
+          STORAGE_REPO_OWNER: ${{ vars.STORAGE_REPO_OWNER }}
           DISCORD_WEBHOOK_A: ${{ secrets.DISCORD_WEBHOOK_A }}
           DISCORD_WEBHOOK_B: ${{ secrets.DISCORD_WEBHOOK_B }}
           DISCORD_WEBHOOK_C: ${{ secrets.DISCORD_WEBHOOK_C }}
