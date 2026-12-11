@@ -1,133 +1,100 @@
 
+import base64
 import json
-import os
-from pathlib import Path
+import requests
 
-# Private state file.
-# We will connect this path to private storage later.
-STATE_FILE = Path(
-    os.environ.get("GALLERY_STATE_FILE", "private_data/data.json")
+from config import (
+    STORAGE_REPO_OWNER,
+    STORAGE_REPO_NAME,
+    STORAGE_BRANCH,
+    STORAGE_FILE,
+    STORAGE_TOKEN
 )
 
+API_URL = "https://api.github.com"
 
-def empty_state():
+
+def get_headers():
+    if not STORAGE_TOKEN:
+        raise RuntimeError("GALLERY_STORAGE_TOKEN is missing.")
+
     return {
-        "queues": {},
-        "seen": []
+        "Authorization": f"Bearer {STORAGE_TOKEN}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
     }
 
 
-def load_state():
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+def get_file_url():
+    if not STORAGE_REPO_OWNER:
+        raise RuntimeError("STORAGE_REPO_OWNER is missing.")
 
-    if not STATE_FILE.exists():
-        return empty_state()
-
-    try:
-        with STATE_FILE.open("r", encoding="utf-8") as file:
-            state = json.load(file)
-
-        if not isinstance(state, dict):
-            raise ValueError("Invalid storage format")
-
-        state.setdefault("queues", {})
-        state.setdefault("seen", [])
-
-        return state
-
-    except (json.JSONDecodeError, ValueError) as error:
-        raise RuntimeError(
-            "Storage data is invalid. Original data was preserved."
-        ) from error
+    return (
+        f"{API_URL}/repos/{STORAGE_REPO_OWNER}/"
+        f"{STORAGE_REPO_NAME}/contents/{STORAGE_FILE}"
+    )
 
 
-def save_state(state):
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+def load_data():
+    response = requests.get(
+        get_file_url(),
+        headers=get_headers(),
+        params={"ref": STORAGE_BRANCH},
+        timeout=30
+    )
 
-    temporary_file = STATE_FILE.with_suffix(".tmp")
+    response.raise_for_status()
 
-    with temporary_file.open("w", encoding="utf-8") as file:
-        json.dump(state, file, indent=4)
+    file_data = response.json()
+    decoded = base64.b64decode(file_data["content"])
 
-    temporary_file.replace(STATE_FILE)
+    data = json.loads(decoded.decode("utf-8"))
 
+    if not isinstance(data.get("queues"), dict):
+        raise ValueError("Invalid queues structure.")
 
-def item_key(item):
-    return str(item.get("id") or item.get("url") or "")
+    if not isinstance(data.get("seen"), list):
+        raise ValueError("Invalid seen structure.")
 
-
-def is_seen(item):
-    key = item_key(item)
-
-    if not key:
-        return False
-
-    state = load_state()
-    return key in state["seen"]
+    return data
 
 
-def add_to_queue(category, items):
-    state = load_state()
+def save_data(data, commit_message="Update gallery storage"):
+    if not isinstance(data, dict):
+        raise ValueError("Data must be a dictionary.")
 
-    queue = state["queues"].setdefault(category, [])
-    existing = {
-        item_key(item)
-        for item in queue
-        if item_key(item)
+    response = requests.get(
+        get_file_url(),
+        headers=get_headers(),
+        params={"ref": STORAGE_BRANCH},
+        timeout=30
+    )
+
+    response.raise_for_status()
+    current_file = response.json()
+
+    encoded_content = base64.b64encode(
+        json.dumps(
+            data,
+            indent=4,
+            ensure_ascii=False
+        ).encode("utf-8")
+    ).decode("utf-8")
+
+    payload = {
+        "message": commit_message,
+        "content": encoded_content,
+        "sha": current_file["sha"],
+        "branch": STORAGE_BRANCH
     }
 
-    added = 0
+    response = requests.put(
+        get_file_url(),
+        headers=get_headers(),
+        json=payload,
+        timeout=30
+    )
 
-    for item in items:
-        key = item_key(item)
+    response.raise_for_status()
 
-        if not key:
-            continue
-
-        if key in existing or key in state["seen"]:
-            continue
-
-        queue.append(item)
-        existing.add(key)
-        added += 1
-
-    save_state(state)
-    return added
-
-
-def get_queue(category):
-    state = load_state()
-    return state["queues"].get(category, [])
-
-
-def remove_from_queue(category, item):
-    state = load_state()
-    queue = state["queues"].get(category, [])
-
-    key = item_key(item)
-
-    state["queues"][category] = [
-        queued_item
-        for queued_item in queue
-        if item_key(queued_item) != key
-    ]
-
-    save_state(state)
-
-
-def mark_seen(item):
-    key = item_key(item)
-
-    if not key:
-        return
-
-    state = load_state()
-
-    if key not in state["seen"]:
-        state["seen"].append(key)
-
-    save_state(state)
-
-
-def queue_count(category):
-    return len(get_queue(category))
+    return True
