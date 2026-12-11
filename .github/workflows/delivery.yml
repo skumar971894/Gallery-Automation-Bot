@@ -1,0 +1,31 @@
+
+name: Discord Approved Image Delivery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Deliver approved images
+        env:
+          DISCORD_WEBHOOK_A: ${{ secrets.DISCORD_WEBHOOK_A }}
+          DISCORD_WEBHOOK_B: ${{ secrets.DISCORD_WEBHOOK_B }}
+          DISCORD_WEBHOOK_C: ${{ secrets.DISCORD_WEBHOOK_C }}
+        run: python delivery.py
