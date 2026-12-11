@@ -1,12 +1,22 @@
 
-name: Test Private Storage
+name: Test Private Storage and Delivery Config
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test-storage:
     runs-on: ubuntu-latest
+
+    env:
+      GALLERY_STORAGE_TOKEN: ${{ secrets.GALLERY_STORAGE_TOKEN }}
+      STORAGE_REPO_OWNER: ${{ vars.STORAGE_REPO_OWNER }}
+      DISCORD_WEBHOOK_A: ${{ secrets.DISCORD_WEBHOOK_A }}
+      DISCORD_WEBHOOK_B: ${{ secrets.DISCORD_WEBHOOK_B }}
+      DISCORD_WEBHOOK_C: ${{ secrets.DISCORD_WEBHOOK_C }}
 
     steps:
       - name: Checkout repository
@@ -20,8 +30,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Test private storage connection
-        env:
-          GALLERY_STORAGE_TOKEN: ${{ secrets.GALLERY_STORAGE_TOKEN }}
-          STORAGE_REPO_OWNER: ${{ vars.STORAGE_REPO_OWNER }}
+      - name: Test private storage
         run: python test_private_storage.py
+
+      - name: Test delivery configuration
+        run: python test_delivery_config.py
