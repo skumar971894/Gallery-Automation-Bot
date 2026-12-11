@@ -24,4 +24,4 @@ jobs:
         env:
           GALLERY_STORAGE_TOKEN: ${{ secrets.GALLERY_STORAGE_TOKEN }}
           STORAGE_REPO_OWNER: ${{ vars.STORAGE_REPO_OWNER }}
-        run: python test_storage.py
+        run: python test_private_storage.py
